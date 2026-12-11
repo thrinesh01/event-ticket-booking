@@ -1,0 +1,22 @@
+
+services:
+  db:
+    image: postgres:16
+    container_name: event-ticket-booking-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: event_ticket_booking_db
+      POSTGRES_USER: event_ticket_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - event_ticket_booking_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U event_ticket_user -d event_ticket_booking_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  event_ticket_booking_pg_data:
