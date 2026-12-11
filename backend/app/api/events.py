@@ -6,10 +6,11 @@ What this does:
 - Invalid event data is rejected by EventCreate.
 - Successful creation returns HTTP 201 Created.
 '''
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.dependencies import require_admin
+from app.core.dependencies import get_current_user, require_admin
 from app.db.session import get_db
 from app.models.event import Event
 from app.models.user import User
@@ -50,3 +51,27 @@ def create_event(
     db.refresh(event)
 
     return event
+
+
+@router.get(
+    "",
+    response_model=list[EventResponse],
+    status_code=status.HTTP_200_OK,
+)
+def list_upcoming_events(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    current_time = datetime.now(timezone.utc)
+
+    events = (
+        db.query(Event)
+        .filter(
+            Event.date_time > current_time,
+            Event.deleted_at.is_(None),
+        )
+        .order_by(Event.date_time.asc())
+        .all()
+    )
+
+    return events
