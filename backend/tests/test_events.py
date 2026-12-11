@@ -1,7 +1,8 @@
+from datetime import datetime, timedelta, timezone
 
 from app.core.security import hash_password
+from app.models.event import Event
 from app.models.user import User, UserRole
-
 
 def create_admin_token(client, db_session):
     admin = User(
@@ -157,3 +158,96 @@ def test_admin_cannot_create_event_in_the_past(client, db_session):
     )
 
     assert response.status_code == 422
+
+
+def create_event_in_db(db_session, event_code, date_time, deleted_at=None):
+    event = Event(
+        event_code=event_code,
+        name=f"Event {event_code}",
+        venue="Hyderabad Convention Centre",
+        category="Technology",
+        date_time=date_time,
+        ticket_price=250.00,
+        available_seats=100,
+        deleted_at=deleted_at,
+    )
+    db_session.add(event)
+    db_session.commit()
+    return event
+
+
+def test_unauthenticated_user_cannot_list_events(client):
+    response = client.get("/api/v1/events")
+
+    assert response.status_code == 401
+
+
+def test_customer_can_list_upcoming_events(client, db_session):
+    token = create_customer_token(client)
+
+    upcoming_date = datetime.now(timezone.utc) + timedelta(days=10)
+    create_event_in_db(db_session, "EVT-LIST-001", upcoming_date)
+
+    response = client.get(
+        "/api/v1/events",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 1
+    assert data[0]["event_code"] == "EVT-LIST-001"
+
+
+def test_admin_can_list_upcoming_events(client, db_session):
+    token = create_admin_token(client, db_session)
+
+    upcoming_date = datetime.now(timezone.utc) + timedelta(days=10)
+    create_event_in_db(db_session, "EVT-LIST-002", upcoming_date)
+
+    response = client.get(
+        "/api/v1/events",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 1
+    assert data[0]["event_code"] == "EVT-LIST-002"
+
+
+def test_event_listing_excludes_past_and_deleted_events(client, db_session):
+    token = create_customer_token(client)
+
+    now = datetime.now(timezone.utc)
+
+    create_event_in_db(
+        db_session,
+        "EVT-UPCOMING",
+        now + timedelta(days=10),
+    )
+    create_event_in_db(
+        db_session,
+        "EVT-PAST",
+        now - timedelta(days=10),
+    )
+    create_event_in_db(
+        db_session,
+        "EVT-DELETED",
+        now + timedelta(days=20),
+        deleted_at=now,
+    )
+
+    response = client.get(
+        "/api/v1/events",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+
+    event_codes = [event["event_code"] for event in data]
+
+    assert "EVT-UPCOMING" in event_codes
+    assert "EVT-PAST" not in event_codes
+    assert "EVT-DELETED" not in event_codes
