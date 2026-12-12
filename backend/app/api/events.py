@@ -16,7 +16,7 @@ from app.core.dependencies import get_current_user, require_admin
 from app.db.session import get_db
 from app.models.event import Event
 from app.models.user import User
-from app.schemas.event import EventCreate, EventResponse
+from app.schemas.event import EventCreate, EventResponse, EventUpdate
 
 router = APIRouter(
     prefix="/api/v1/events",
@@ -126,3 +126,57 @@ def search_events(
     events = query.order_by(Event.date_time.asc()).all()
 
     return events
+
+@router.patch(
+    "/{event_id}",
+    response_model=EventResponse,
+    status_code=status.HTTP_200_OK,
+)
+def update_event(
+    event_id: str,
+    event_data: EventUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    event = (
+        db.query(Event)
+        .filter(Event.id == event_id, Event.deleted_at.is_(None))
+        .first()
+    )
+
+    if event is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found",
+        )
+
+    update_data = event_data.model_dump(exclude_unset=True)
+
+    if not update_data:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="At least one field must be provided",
+        )
+
+    if "event_code" in update_data:
+        existing_event = (
+            db.query(Event)
+            .filter(
+                Event.event_code == update_data["event_code"],
+                Event.id != event.id,
+            )
+            .first()
+        )
+        if existing_event:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="An event with this event code already exists",
+            )
+
+    for field, value in update_data.items():
+        setattr(event, field, value)
+
+    db.commit()
+    db.refresh(event)
+
+    return event

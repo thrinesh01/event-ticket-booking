@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta, timezone
-
+from app.models.booking import Booking, BookingStatus
 from app.core.security import hash_password
 from app.models.event import Event
 from app.models.user import User, UserRole
@@ -435,3 +435,115 @@ def test_admin_can_update_event(client, db_session):
     assert response.status_code == 200
     assert response.json()["name"] == "Updated Event"
 
+
+def test_admin_cannot_update_nonexistent_event(client, db_session):
+    admin_token = create_admin_token(client, db_session)
+
+    response = client.patch(
+        "/api/v1/events/00000000-0000-0000-0000-000000000000",
+        json={"name": "Updated Event"},
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+
+    assert response.status_code == 404
+
+
+def test_admin_cannot_submit_empty_event_update(client, db_session):
+    admin_token = create_admin_token(client, db_session)
+    event = create_event_in_db(
+        db_session,
+        "UPDATE004",
+        datetime.now(timezone.utc) + timedelta(days=5),
+    )
+
+    response = client.patch(
+        f"/api/v1/events/{event.id}",
+        json={},
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+
+    assert response.status_code == 422
+
+
+def test_event_update_preserves_available_seats(client, db_session):
+    admin_token = create_admin_token(client, db_session)
+    event = create_event_in_db(
+        db_session,
+        "UPDATE005",
+        datetime.now(timezone.utc) + timedelta(days=5),
+    )
+    original_seats = event.available_seats
+
+    response = client.patch(
+        f"/api/v1/events/{event.id}",
+        json={"name": "Updated Event"},
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["available_seats"] == original_seats
+
+
+def test_event_update_rejects_past_date(client, db_session):
+    admin_token = create_admin_token(client, db_session)
+    event = create_event_in_db(
+        db_session,
+        "UPDATE006",
+        datetime.now(timezone.utc) + timedelta(days=5),
+    )
+
+    response = client.patch(
+        f"/api/v1/events/{event.id}",
+        json={
+            "date_time": (
+                datetime.now(timezone.utc) - timedelta(days=1)
+            ).isoformat()
+        },
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+
+    assert response.status_code == 422
+
+
+def test_updating_event_price_preserves_historical_booking_price(
+    client, db_session
+):
+    admin_token = create_admin_token(client, db_session)
+
+    event = create_event_in_db(
+        db_session,
+        "UPDATE007",
+        datetime.now(timezone.utc) + timedelta(days=5),
+        ticket_price=500.00,
+    )
+
+
+
+    # Use the registered customer from the existing test helper.
+    from app.models.user import User
+
+    customer = db_session.query(User).order_by(User.created_at.desc()).first()
+
+    booking = Booking(
+        user_id=customer.id,
+        event_id=event.id,
+        tickets=2,
+        unit_price=500.00,
+        total_price=1000.00,
+        status=BookingStatus.CONFIRMED,
+    )
+    db_session.add(booking)
+    db_session.commit()
+
+    response = client.patch(
+        f"/api/v1/events/{event.id}",
+        json={"ticket_price": 700.00},
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+
+    db_session.refresh(booking)
+
+    assert response.status_code == 200
+    assert float(response.json()["ticket_price"]) == 700.00
+    assert float(booking.unit_price) == 500.00
+    assert float(booking.total_price) == 1000.00

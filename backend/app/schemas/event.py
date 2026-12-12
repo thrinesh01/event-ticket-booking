@@ -47,3 +47,23 @@ class EventResponse(BaseModel):
     available_seats: int
     created_at: datetime
     updated_at: datetime
+
+
+class EventUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    venue: str | None = Field(default=None, min_length=1, max_length=200)
+    category: str | None = Field(default=None, min_length=1, max_length=100)
+    date_time: datetime | None = None
+    ticket_price: Decimal | None = Field(
+        default=None, ge=0, max_digits=10, decimal_places=2
+    )
+
+    @field_validator("date_time")
+    @classmethod
+    def validate_event_date_time(cls, value: datetime | None) -> datetime | None:
+        if value is not None:
+            if value.tzinfo is None or value.utcoffset() is None:
+                raise ValueError("Event date and time must include a timezone")
+            if value <= datetime.now(timezone.utc):
+                raise ValueError("Event date and time must be in the future")
+        return value
