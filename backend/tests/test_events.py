@@ -547,3 +547,54 @@ def test_updating_event_price_preserves_historical_booking_price(
     assert float(response.json()["ticket_price"]) == 700.00
     assert float(booking.unit_price) == 500.00
     assert float(booking.total_price) == 1000.00
+def test_admin_can_soft_delete_event(client, db_session):
+    admin_token = create_admin_token(client, db_session)
+
+    event = create_event_in_db(
+        db_session,
+        "DELETE001",
+        datetime.now(timezone.utc) + timedelta(days=5),
+    )
+
+    response = client.delete(
+        f"/api/v1/events/{event.id}",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+
+    db_session.refresh(event)
+
+    assert response.status_code == 204
+    assert event.deleted_at is not None
+
+def test_deleting_nonexistent_event_returns_404(client, db_session):
+    admin_token = create_admin_token(client, db_session)
+
+    response = client.delete(
+        "/api/v1/events/00000000-0000-0000-0000-000000000000",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+
+    assert response.status_code == 404
+
+
+def test_deleting_already_deleted_event_returns_404(client, db_session):
+    admin_token = create_admin_token(client, db_session)
+
+    event = create_event_in_db(
+        db_session,
+        "DELETE002",
+        datetime.now(timezone.utc) + timedelta(days=5),
+    )
+
+    first_response = client.delete(
+        f"/api/v1/events/{event.id}",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+
+    second_response = client.delete(
+        f"/api/v1/events/{event.id}",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+
+    assert first_response.status_code == 204
+    assert second_response.status_code == 404
