@@ -385,3 +385,53 @@ def test_search_rejects_invalid_price_range(client):
     )
 
     assert response.status_code == 422
+
+def test_unauthenticated_user_cannot_update_event(client, db_session):
+    event = create_event_in_db(
+        db_session,
+        "UPDATE001",
+        datetime.now(timezone.utc) + timedelta(days=5),
+    )
+
+    response = client.patch(
+        f"/api/v1/events/{event.id}",
+        json={"name": "Updated Event"},
+    )
+
+    assert response.status_code == 401
+
+
+def test_customer_cannot_update_event(client, db_session):
+    customer_token = create_customer_token(client)
+    event = create_event_in_db(
+        db_session,
+        "UPDATE002",
+        datetime.now(timezone.utc) + timedelta(days=5),
+    )
+
+    response = client.patch(
+        f"/api/v1/events/{event.id}",
+        json={"name": "Updated Event"},
+        headers={"Authorization": f"Bearer {customer_token}"},
+    )
+
+    assert response.status_code == 403
+
+
+def test_admin_can_update_event(client, db_session):
+    admin_token = create_admin_token(client, db_session)
+    event = create_event_in_db(
+        db_session,
+        "UPDATE003",
+        datetime.now(timezone.utc) + timedelta(days=5),
+    )
+
+    response = client.patch(
+        f"/api/v1/events/{event.id}",
+        json={"name": "Updated Event"},
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "Updated Event"
+
