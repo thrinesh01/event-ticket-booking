@@ -7,7 +7,9 @@ What this does:
 - Successful creation returns HTTP 201 Created.
 '''
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, status
+from decimal import Decimal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user, require_admin
@@ -73,5 +75,54 @@ def list_upcoming_events(
         .order_by(Event.date_time.asc())
         .all()
     )
+
+    return events
+@router.get(
+    "/search",
+    response_model=list[EventResponse],
+    status_code=status.HTTP_200_OK,
+)
+def search_events(
+    name: str | None = None,
+    venue: str | None = None,
+    category: str | None = None,
+    min_price: Decimal | None = Query(default=None, ge=0),
+    max_price: Decimal | None = Query(default=None, ge=0),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if (
+        min_price is not None
+        and max_price is not None
+        and min_price > max_price
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Minimum price cannot exceed maximum price",
+        )
+
+    current_time = datetime.now(timezone.utc)
+
+    query = db.query(Event).filter(
+        Event.date_time > current_time,
+        Event.deleted_at.is_(None),
+    )
+
+    if name:
+        query = query.filter(Event.name.ilike(f"%{name}%"))
+
+    if venue:
+        query = query.filter(Event.venue.ilike(f"%{venue}%"))
+
+    if category:
+        query = query.filter(Event.category.ilike(f"%{category}%"))
+
+    if min_price is not None:
+        query = query.filter(Event.ticket_price >= min_price)
+
+    if max_price is not None:
+        query = query.filter(Event.ticket_price <= max_price)
+
+    events = query.order_by(Event.date_time.asc()).all()
 
     return events
