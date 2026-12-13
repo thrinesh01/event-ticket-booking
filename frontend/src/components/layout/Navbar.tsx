@@ -1,14 +1,18 @@
 import { useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 
-interface NavbarProps {
-  userName?: string | null
-  isAdmin?: boolean
-  onLogout?: () => void
-}
+import { useAuth } from '../../context/AuthContext'
 
-export default function Navbar({ userName, isAdmin, onLogout }: NavbarProps) {
+export default function Navbar() {
+  const { user, isAdmin, logout } = useAuth()
+  const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  const userName = user?.name ?? null
+
+  function handleLogout() {
+    logout()
+    navigate('/', { replace: true })
+  }
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
     `rounded-lg px-3 py-2 text-sm font-medium transition ${
@@ -51,7 +55,7 @@ export default function Navbar({ userName, isAdmin, onLogout }: NavbarProps) {
               </span>
               <button
                 type="button"
-                onClick={onLogout}
+                onClick={handleLogout}
                 className="ml-2 rounded-lg px-3 py-2 text-sm font-semibold text-primary transition hover:bg-primary-light"
               >
                 Logout
@@ -66,7 +70,7 @@ export default function Navbar({ userName, isAdmin, onLogout }: NavbarProps) {
                 to="/register"
                 className="ml-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-dark"
               >
-                Get Started
+                Register
               </NavLink>
             </>
           )}
@@ -114,7 +118,7 @@ export default function Navbar({ userName, isAdmin, onLogout }: NavbarProps) {
                   type="button"
                   onClick={() => {
                     setOpen(false)
-                    onLogout?.()
+                    handleLogout()
                   }}
                   className="rounded-lg px-3 py-2 text-left text-sm font-semibold text-primary"
                 >

@@ -1,6 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import App from '../App'
@@ -24,11 +23,9 @@ const admin = {
 }
 
 function renderAt(path: string) {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <App />
-    </MemoryRouter>,
-  )
+  // App renders its own BrowserRouter, so set the URL directly.
+  window.history.pushState({}, '', path)
+  return render(<App />)
 }
 
 beforeEach(() => {
@@ -43,7 +40,7 @@ describe('Login page', () => {
   it('renders email and password fields', async () => {
     renderAt('/login')
     expect(await screen.findByLabelText(/email/i)).toBeInTheDocument()
-    expect(screen.getByLabelText(/password/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^password$/i)).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: /log in/i }),
     ).toBeInTheDocument()
@@ -69,7 +66,7 @@ describe('Login page', () => {
 
     renderAt('/login')
     await user.type(await screen.findByLabelText(/email/i), 'customer@example.com')
-    await user.type(screen.getByLabelText(/password/i), 'StrongPassword123!')
+    await user.type(screen.getByLabelText(/^password$/i), 'StrongPassword123!')
     await user.click(screen.getByRole('button', { name: /log in/i }))
 
     expect(
@@ -91,7 +88,7 @@ describe('Login page', () => {
 
     renderAt('/login')
     await user.type(await screen.findByLabelText(/email/i), 'customer@example.com')
-    await user.type(screen.getByLabelText(/password/i), 'WrongPassword1!')
+    await user.type(screen.getByLabelText(/^password$/i), 'WrongPassword1!')
     await user.click(screen.getByRole('button', { name: /log in/i }))
 
     expect(
@@ -107,7 +104,7 @@ describe('Registration page', () => {
     renderAt('/register')
     expect(await screen.findByLabelText(/full name/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/email/i)).toBeInTheDocument()
-    expect(screen.getByLabelText(/password/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^password$/i)).toBeInTheDocument()
   })
 
   it('validates short password before calling the API', async () => {
@@ -115,7 +112,7 @@ describe('Registration page', () => {
     renderAt('/register')
     await user.type(await screen.findByLabelText(/full name/i), 'Test Customer')
     await user.type(screen.getByLabelText(/email/i), 'customer@example.com')
-    await user.type(screen.getByLabelText(/password/i), 'short')
+    await user.type(screen.getByLabelText(/^password$/i), 'short')
     await user.click(screen.getByRole('button', { name: /create account/i }))
 
     expect(
@@ -131,7 +128,7 @@ describe('Registration page', () => {
     renderAt('/register')
     await user.type(await screen.findByLabelText(/full name/i), 'Test Customer')
     await user.type(screen.getByLabelText(/email/i), 'customer@example.com')
-    await user.type(screen.getByLabelText(/password/i), 'StrongPassword123!')
+    await user.type(screen.getByLabelText(/^password$/i), 'StrongPassword123!')
     await user.click(screen.getByRole('button', { name: /create account/i }))
 
     expect(
@@ -159,7 +156,7 @@ describe('Registration page', () => {
     renderAt('/register')
     await user.type(await screen.findByLabelText(/full name/i), 'Test Customer')
     await user.type(screen.getByLabelText(/email/i), 'customer@example.com')
-    await user.type(screen.getByLabelText(/password/i), 'StrongPassword123!')
+    await user.type(screen.getByLabelText(/^password$/i), 'StrongPassword123!')
     await user.click(screen.getByRole('button', { name: /create account/i }))
 
     expect(
