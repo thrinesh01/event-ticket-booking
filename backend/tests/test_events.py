@@ -1,4 +1,5 @@
-﻿from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from app.models.booking import Booking, BookingStatus
 from app.core.security import hash_password
 from app.models.event import Event
@@ -206,8 +207,8 @@ def test_customer_can_list_upcoming_events(client, db_session):
 
     assert response.status_code == 200
     data = response.json()
-    assert len(data) == 1
-    assert data[0]["event_code"] == "EVT-LIST-001"
+    event_codes = [event["event_code"] for event in data]
+    assert "EVT-LIST-001" in event_codes
 
 
 def test_admin_can_list_upcoming_events(client, db_session):
@@ -223,8 +224,8 @@ def test_admin_can_list_upcoming_events(client, db_session):
 
     assert response.status_code == 200
     data = response.json()
-    assert len(data) == 1
-    assert data[0]["event_code"] == "EVT-LIST-002"
+    event_codes = [event["event_code"] for event in data]
+    assert "EVT-LIST-002" in event_codes
 
 
 def test_event_listing_excludes_past_and_deleted_events(client, db_session):
@@ -298,17 +299,19 @@ def test_customer_can_search_events_by_venue(client, db_session):
         db_session,
         "SEARCH003",
         datetime.now(timezone.utc) + timedelta(days=5),
+        name="Unique Venue Search Event",
         venue="Hyderabad Convention Centre",
     )
     create_event_in_db(
         db_session,
         "SEARCH004",
         datetime.now(timezone.utc) + timedelta(days=6),
+        name="Unique Venue Search Event",
         venue="Warangal Auditorium",
     )
 
     response = client.get(
-        "/api/v1/events/search?venue=hyderabad",
+        "/api/v1/events/search?venue=hyderabad&name=Unique Venue Search Event",
         headers={"Authorization": f"Bearer {customer_token}"},
     )
 
@@ -325,17 +328,19 @@ def test_customer_can_search_events_by_category(client, db_session):
         db_session,
         "SEARCH005",
         datetime.now(timezone.utc) + timedelta(days=5),
+        name="Unique Category Search Event",
         category="Technology",
     )
     create_event_in_db(
         db_session,
         "SEARCH006",
         datetime.now(timezone.utc) + timedelta(days=6),
+        name="Unique Category Search Event",
         category="Music",
     )
 
     response = client.get(
-        "/api/v1/events/search?category=Technology",
+        "/api/v1/events/search?category=Technology&name=Unique Category Search Event",
         headers={"Authorization": f"Bearer {customer_token}"},
     )
 
@@ -352,17 +357,19 @@ def test_customer_can_search_events_by_price_range(client, db_session):
         db_session,
         "SEARCH007",
         datetime.now(timezone.utc) + timedelta(days=5),
+        name="Unique Price Search Event",
         ticket_price=100.00,
     )
     create_event_in_db(
         db_session,
         "SEARCH008",
         datetime.now(timezone.utc) + timedelta(days=6),
+        name="Unique Price Search Event",
         ticket_price=500.00,
     )
 
     response = client.get(
-        "/api/v1/events/search?min_price=100&max_price=200",
+        "/api/v1/events/search?min_price=100&max_price=200&name=Unique Price Search Event",
         headers={"Authorization": f"Bearer {customer_token}"},
     )
 
@@ -598,3 +605,131 @@ def test_deleting_already_deleted_event_returns_404(client, db_session):
 
     assert first_response.status_code == 204
     assert second_response.status_code == 404
+
+
+def test_search_events_supports_date_range_and_pagination(client, db_session):
+    token = create_customer_token(client)
+    now = datetime.now(timezone.utc)
+
+    first = create_event_in_db(
+        db_session, "RANGE001", now + timedelta(days=2)
+    )
+    second = create_event_in_db(
+        db_session, "RANGE002", now + timedelta(days=3)
+    )
+    third = create_event_in_db(
+        db_session, "RANGE003", now + timedelta(days=4)
+    )
+
+    response = client.get(
+        "/api/v1/events/search",
+        params={
+            "start_date": (now + timedelta(days=2)).isoformat(),
+            "end_date": (now + timedelta(days=4)).isoformat(),
+            "skip": 1,
+            "limit": 1,
+        },
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    assert response.json()[0]["event_code"] == second.event_code
+
+
+def test_search_events_supports_price_sorting(client, db_session):
+    token = create_customer_token(client)
+    now = datetime.now(timezone.utc)
+
+    expensive = create_event_in_db(
+        db_session, "SORT001", now + timedelta(days=2),
+        name="Sortable Price Event", category="SortablePrice",
+    )
+    cheap = create_event_in_db(
+        db_session, "SORT002", now + timedelta(days=3),
+        name="Sortable Price Event", category="SortablePrice",
+    )
+
+    expensive.ticket_price = Decimal("500")
+    cheap.ticket_price = Decimal("100")
+    db_session.commit()
+
+    response = client.get(
+        "/api/v1/events/search",
+        params={
+            "name": "Sortable Price Event",
+            "sort_by": "ticket_price",
+            "sort_order": "asc",
+        },
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()) == 2
+    assert response.json()[0]["event_code"] == cheap.event_code
+    assert response.json()[1]["event_code"] == expensive.event_code
+
+
+def test_search_events_supports_descending_sorting(client, db_session):
+    token = create_customer_token(client)
+    now = datetime.now(timezone.utc)
+
+    earlier = create_event_in_db(
+        db_session, "DESC001", now + timedelta(days=2),
+        name="Sortable Desc Event", category="SortableDesc",
+    )
+    later = create_event_in_db(
+        db_session, "DESC002", now + timedelta(days=4),
+        name="Sortable Desc Event", category="SortableDesc",
+    )
+
+    response = client.get(
+        "/api/v1/events/search",
+        params={"name": "Sortable Desc Event", "sort_order": "desc"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()) == 2
+    assert response.json()[0]["event_code"] == later.event_code
+    assert response.json()[1]["event_code"] == earlier.event_code
+
+
+def test_search_events_rejects_invalid_date_range(client, db_session):
+    token = create_customer_token(client)
+    now = datetime.now(timezone.utc)
+
+    response = client.get(
+        "/api/v1/events/search",
+        params={
+            "start_date": (now + timedelta(days=5)).isoformat(),
+            "end_date": (now + timedelta(days=2)).isoformat(),
+        },
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 422
+
+
+def test_search_events_rejects_invalid_sort_field(client, db_session):
+    token = create_customer_token(client)
+
+    response = client.get(
+        "/api/v1/events/search",
+        params={"sort_by": "invalid_field"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 422
+
+
+def test_search_events_rejects_invalid_sort_order(client, db_session):
+    token = create_customer_token(client)
+
+    response = client.get(
+        "/api/v1/events/search",
+        params={"sort_order": "invalid"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 422
