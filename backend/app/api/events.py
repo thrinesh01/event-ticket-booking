@@ -192,7 +192,7 @@ def search_events(
 
     return events
 
-@router.patch(
+@router.put(
     "/{event_id}",
     response_model=EventResponse,
     status_code=status.HTTP_200_OK,

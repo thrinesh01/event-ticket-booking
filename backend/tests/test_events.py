@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+﻿from datetime import datetime, timedelta, timezone
 from app.models.booking import Booking, BookingStatus
 from app.core.security import hash_password
 from app.models.event import Event
@@ -393,7 +393,7 @@ def test_unauthenticated_user_cannot_update_event(client, db_session):
         datetime.now(timezone.utc) + timedelta(days=5),
     )
 
-    response = client.patch(
+    response = client.put(
         f"/api/v1/events/{event.id}",
         json={"name": "Updated Event"},
     )
@@ -409,7 +409,7 @@ def test_customer_cannot_update_event(client, db_session):
         datetime.now(timezone.utc) + timedelta(days=5),
     )
 
-    response = client.patch(
+    response = client.put(
         f"/api/v1/events/{event.id}",
         json={"name": "Updated Event"},
         headers={"Authorization": f"Bearer {customer_token}"},
@@ -426,7 +426,7 @@ def test_admin_can_update_event(client, db_session):
         datetime.now(timezone.utc) + timedelta(days=5),
     )
 
-    response = client.patch(
+    response = client.put(
         f"/api/v1/events/{event.id}",
         json={"name": "Updated Event"},
         headers={"Authorization": f"Bearer {admin_token}"},
@@ -439,7 +439,7 @@ def test_admin_can_update_event(client, db_session):
 def test_admin_cannot_update_nonexistent_event(client, db_session):
     admin_token = create_admin_token(client, db_session)
 
-    response = client.patch(
+    response = client.put(
         "/api/v1/events/00000000-0000-0000-0000-000000000000",
         json={"name": "Updated Event"},
         headers={"Authorization": f"Bearer {admin_token}"},
@@ -456,7 +456,7 @@ def test_admin_cannot_submit_empty_event_update(client, db_session):
         datetime.now(timezone.utc) + timedelta(days=5),
     )
 
-    response = client.patch(
+    response = client.put(
         f"/api/v1/events/{event.id}",
         json={},
         headers={"Authorization": f"Bearer {admin_token}"},
@@ -474,7 +474,7 @@ def test_event_update_preserves_available_seats(client, db_session):
     )
     original_seats = event.available_seats
 
-    response = client.patch(
+    response = client.put(
         f"/api/v1/events/{event.id}",
         json={"name": "Updated Event"},
         headers={"Authorization": f"Bearer {admin_token}"},
@@ -492,7 +492,7 @@ def test_event_update_rejects_past_date(client, db_session):
         datetime.now(timezone.utc) + timedelta(days=5),
     )
 
-    response = client.patch(
+    response = client.put(
         f"/api/v1/events/{event.id}",
         json={
             "date_time": (
@@ -535,7 +535,7 @@ def test_updating_event_price_preserves_historical_booking_price(
     db_session.add(booking)
     db_session.commit()
 
-    response = client.patch(
+    response = client.put(
         f"/api/v1/events/{event.id}",
         json={"ticket_price": 700.00},
         headers={"Authorization": f"Bearer {admin_token}"},
