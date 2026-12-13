@@ -2,29 +2,12 @@
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
 import Navbar from './components/layout/Navbar'
 import { AuthProvider } from './context/AuthContext'
+import EventDetailsPage from './pages/EventDetailsPage'
+import ExploreEventsPage from './pages/ExploreEventsPage'
+import HomePage from './pages/HomePage'
 import LoginPage from './pages/auth/LoginPage'
 import RegisterPage from './pages/auth/RegisterPage'
 import ProtectedRoute from './routes/ProtectedRoute'
-
-function FoundationHome() {
-  return (
-    <main className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-      <div className="rounded-3xl bg-gradient-to-br from-primary to-primary-dark px-6 py-16 text-center text-white shadow-xl sm:px-12">
-        <p className="text-sm font-semibold uppercase tracking-widest text-white/80">
-          Eventora
-        </p>
-        <h1 className="mt-3 text-4xl font-extrabold sm:text-5xl">
-          Discover events you will love
-        </h1>
-        <p className="mx-auto mt-4 max-w-2xl text-white/85">
-          Browse concerts, conferences, workshops and more — book in
-          seconds. (Foundation build: customer and admin pages arrive in
-          the next stages.)
-        </p>
-      </div>
-    </main>
-  )
-}
 
 function PlaceholderPage({ title }: { title: string }) {
   return (
@@ -64,7 +47,30 @@ function App() {
           <Navbar />
           <div className="flex-1">
             <Routes>
-              <Route path="/" element={<FoundationHome />} />
+              <Route
+                path="/"
+                element={
+                  <ProtectedRoute>
+                    <HomePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/events"
+                element={
+                  <ProtectedRoute>
+                    <ExploreEventsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/events/:eventId"
+                element={
+                  <ProtectedRoute>
+                    <EventDetailsPage />
+                  </ProtectedRoute>
+                }
+              />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
               <Route
