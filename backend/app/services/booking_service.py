@@ -61,7 +61,14 @@ def cancel_booking(
         return repository_cancel_booking(
             db, booking_id=booking_id, user_id=user.id
         )
-    except (BookingNotFoundError, EventNotFoundError):
+    except BookingNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Booking not found",
+        )
+    except EventNotFoundError:
+        # Booking exists but its event row is gone; booked history is
+        # preserved by design, so this should not normally happen.
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Booking not found",
