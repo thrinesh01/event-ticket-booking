@@ -1,0 +1,93 @@
+# Eventora CI — backend (pytest against a PostgreSQL service) and frontend
+# (Vitest + TypeScript + production build). Runs on pushes and pull requests
+# to master. All credentials below are CI-only throwaways for the ephemeral
+# test database; no real secrets are stored in this repository.
+
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  backend:
+    name: Backend (pytest + PostgreSQL)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: event_ticket_booking_test_db
+          POSTGRES_USER: event_ticket_user
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U event_ticket_user -d event_ticket_booking_test_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # The test suite hard-requires the database name
+      # event_ticket_booking_test_db (see backend/tests/conftest.py) and
+      # loads TEST_DATABASE_URL/JWT_SECRET_KEY from the environment.
+      # The service above already creates that database, so tests can
+      # never touch a development database.
+      TEST_DATABASE_URL: postgresql+psycopg://event_ticket_user:ci-only-password@localhost:5432/event_ticket_booking_test_db
+      DATABASE_URL: postgresql+psycopg://event_ticket_user:ci-only-password@localhost:5432/event_ticket_booking_test_db
+      JWT_SECRET_KEY: ci-only-jwt-secret-for-tests
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: pip install -r requirements.txt
+
+      # No Alembic step needed: the test fixtures create tables directly
+      # from the SQLAlchemy models (Base.metadata.create_all).
+
+      - name: Run backend tests
+        working-directory: backend
+        run: python -m pytest tests -q
+
+  frontend:
+    name: Frontend (tests, typecheck, build)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run frontend tests
+        run: npm test
+
+      - name: TypeScript check
+        run: npx tsc --noEmit
+
+      - name: Production build
+        run: npm run build
