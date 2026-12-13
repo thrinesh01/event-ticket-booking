@@ -1,9 +1,12 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import App from '../App'
-import { TOKEN_STORAGE_KEY } from '../services/apiClient'
+import {
+  TOKEN_STORAGE_KEY,
+  UNAUTHORIZED_EVENT,
+} from '../services/apiClient'
 import * as authService from '../services/authService'
 
 vi.mock('../services/authService')
@@ -250,4 +253,72 @@ describe('Auth restoration and route protection', () => {
     expect(localStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull()
   })
 })
+
+
+describe('Session expiry synchronization', () => {
+  it('loses authentication when an unauthorized event is received', async () => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'session-token')
+    vi.mocked(authService.getMe).mockResolvedValue(customer)
+
+    renderAt('/my-bookings')
+    expect(
+      await screen.findByRole('heading', { name: /my bookings/i }),
+    ).toBeInTheDocument()
+
+    // Simulate the apiClient 401 interceptor firing after login.
+    await act(async () => {
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
+    })
+
+    expect(localStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull()
+    expect(
+      await screen.findByRole('link', { name: /^login$/i }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /logout/i }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText(/hi, test customer/i)).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: /my bookings/i }),
+    ).not.toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: /welcome back/i }),
+    ).toBeInTheDocument()
+  })
+
+  it('stays logged in after a successful authenticated request', async () => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'session-token')
+    vi.mocked(authService.getMe).mockResolvedValue(customer)
+
+    renderAt('/my-bookings')
+    expect(
+      await screen.findByRole('heading', { name: /my bookings/i }),
+    ).toBeInTheDocument()
+
+    // Successful requests must not emit the unauthorized event.
+    expect(localStorage.getItem(TOKEN_STORAGE_KEY)).toBe('session-token')
+    expect(screen.getByText(/hi, test customer/i)).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: /my bookings/i }),
+    ).toBeInTheDocument()
+  })
+
+  it('does not log out on non-401 errors', async () => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'session-token')
+    vi.mocked(authService.getMe).mockResolvedValue(customer)
+
+    renderAt('/')
+    expect(
+      await screen.findByText(/hi, test customer/i),
+    ).toBeInTheDocument()
+
+    await act(async () => {
+      window.dispatchEvent(new Event('eventora:server-error'))
+    })
+
+    expect(localStorage.getItem(TOKEN_STORAGE_KEY)).toBe('session-token')
+    expect(screen.getByText(/hi, test customer/i)).toBeInTheDocument()
+  })
+})
+
 
