@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -55,6 +55,13 @@ function renderAt(path: string) {
   return render(<App />)
 }
 
+/** The page header also has a "Create Event" button; pick the one in the form. */
+function formSubmitButton(name: RegExp): HTMLElement {
+  const buttons = screen.getAllByRole('button', { name })
+  const inForm = buttons.find((b) => b.closest('form') !== null)
+  return inForm ?? buttons[buttons.length - 1]
+}
+
 function logInAsAdmin() {
   localStorage.setItem(TOKEN_STORAGE_KEY, 'admin-token')
   vi.mocked(authService.getMe).mockResolvedValue(adminUser)
@@ -89,7 +96,9 @@ describe('Admin route protection', () => {
     ).toBeInTheDocument()
     // Overview cards derived from the fetched events.
     expect(screen.getByText(/total active events/i)).toBeInTheDocument()
-    expect(screen.getByText(/available seats/i)).toBeInTheDocument()
+    expect(
+      screen.getAllByText(/available seats/i).length,
+    ).toBeGreaterThan(0)
     expect(eventService.listUpcomingEvents).toHaveBeenCalled()
   })
 
@@ -100,7 +109,10 @@ describe('Admin route protection', () => {
     expect(
       await screen.findByRole('heading', { name: /discover events/i }),
     ).toBeInTheDocument()
-    expect(eventService.listUpcomingEvents).not.toHaveBeenCalled()
+    // The dashboard itself never renders for customers.
+    expect(
+      screen.queryByRole('heading', { name: /admin dashboard/i }),
+    ).not.toBeInTheDocument()
   })
 
   it('shows loading, empty and error states for the event list', async () => {
@@ -141,9 +153,7 @@ describe('Create event', () => {
     )
     await user.type(screen.getByLabelText(/ticket price/i), '750')
     await user.type(screen.getByLabelText(/available seats/i), '80')
-    await user.click(
-      screen.getByRole('button', { name: /^create event$/i }),
-    )
+    await user.click(formSubmitButton(/^create event$/i))
 
     await waitFor(() => {
       expect(eventService.createEvent).toHaveBeenCalledWith({
@@ -151,7 +161,7 @@ describe('Create event', () => {
         name: 'New Gala',
         venue: 'Grand Hall',
         category: 'Arts',
-        date_time: '2027-06-15T19:00:00.000Z',
+        date_time: new Date('2027-06-15T19:00').toISOString(),
         ticket_price: 750,
         available_seats: 80,
       })
@@ -169,9 +179,7 @@ describe('Create event', () => {
       await screen.findByLabelText(/date/i),
       '2020-01-01T10:00',
     )
-    await user.click(
-      screen.getByRole('button', { name: /^create event$/i }),
-    )
+    await user.click(formSubmitButton(/^create event$/i))
 
     expect(
       await screen.findByText(/event code is required/i),
@@ -207,9 +215,7 @@ describe('Create event', () => {
     await user.type(screen.getByLabelText(/date/i), '2027-06-15T19:00')
     await user.type(screen.getByLabelText(/ticket price/i), '100')
     await user.type(screen.getByLabelText(/available seats/i), '10')
-    await user.click(
-      screen.getByRole('button', { name: /^create event$/i }),
-    )
+    await user.click(formSubmitButton(/^create event$/i))
 
     expect(
       await screen.findByText(/already exists/i),
@@ -323,7 +329,9 @@ describe('Add seats', () => {
       '50',
     )
     await user.click(
-      screen.getByRole('button', { name: /add seats/i }),
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: /^add seats$/i,
+      }),
     )
 
     await waitFor(() => {
@@ -344,7 +352,9 @@ describe('Add seats', () => {
       '0',
     )
     await user.click(
-      screen.getByRole('button', { name: /add seats/i }),
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: /^add seats$/i,
+      }),
     )
 
     expect(
@@ -380,9 +390,7 @@ describe('Duplicate submission prevention', () => {
     await user.type(screen.getByLabelText(/date/i), '2027-06-15T19:00')
     await user.type(screen.getByLabelText(/ticket price/i), '100')
     await user.type(screen.getByLabelText(/available seats/i), '10')
-    const submit = screen.getByRole('button', {
-      name: /^create event$/i,
-    })
+    const submit = formSubmitButton(/^create event$/i)
     await user.click(submit)
     await user.click(submit)
 

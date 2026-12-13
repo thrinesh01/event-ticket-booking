@@ -50,6 +50,29 @@ export interface Booking {
   event: EventSummary | null
 }
 
+/** Body for POST /api/v1/events (admin only). date_time must be ISO with timezone. */
+export interface EventCreatePayload {
+  event_code: string
+  name: string
+  venue: string
+  category: string
+  date_time: string
+  ticket_price: number
+  available_seats: number
+}
+
+/**
+ * Body for PUT /api/v1/events/{id} (admin only). Partial by design:
+ * event_code and available_seats are NOT updatable through this endpoint.
+ */
+export interface EventUpdatePayload {
+  name?: string
+  venue?: string
+  category?: string
+  date_time?: string
+  ticket_price?: number
+}
+
 export interface EventSearchParams {
   name?: string
   venue?: string

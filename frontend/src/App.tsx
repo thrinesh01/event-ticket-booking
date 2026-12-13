@@ -6,22 +6,10 @@ import EventDetailsPage from './pages/EventDetailsPage'
 import ExploreEventsPage from './pages/ExploreEventsPage'
 import HomePage from './pages/HomePage'
 import MyBookingsPage from './pages/MyBookingsPage'
+import AdminPage from './pages/admin/AdminPage'
 import LoginPage from './pages/auth/LoginPage'
 import RegisterPage from './pages/auth/RegisterPage'
 import ProtectedRoute from './routes/ProtectedRoute'
-
-function PlaceholderPage({ title }: { title: string }) {
-  return (
-    <main className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-      <div className="rounded-3xl border border-slate-200 bg-white px-6 py-16 text-center shadow-sm sm:px-12">
-        <h1 className="text-3xl font-extrabold text-ink">{title}</h1>
-        <p className="mx-auto mt-3 max-w-xl text-slate-soft">
-          This page is being built in a later phase.
-        </p>
-      </div>
-    </main>
-  )
-}
 
 function NotFoundPage() {
   return (
@@ -86,7 +74,7 @@ function App() {
                 path="/admin"
                 element={
                   <ProtectedRoute requireAdmin>
-                    <PlaceholderPage title="Admin Dashboard" />
+                    <AdminPage />
                   </ProtectedRoute>
                 }
               />
