@@ -1,4 +1,5 @@
 
+from pathlib import Path
 from urllib.parse import urlsplit
 from fastapi.testclient import TestClient
 
@@ -13,11 +14,17 @@ from app.db.base import Base
 from app.models import User, Event, Booking
 
 
+# TEST_DATABASE_URL lives in the repository-root .env (same file the
+# backend reads); resolve it relative to this file, not the CWD, so the
+# suite works no matter where pytest is invoked from.
+ROOT_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+
+
 class TestSettings(BaseSettings):
     test_database_url: str
 
     model_config = SettingsConfigDict(
-        env_file="../.env",
+        env_file=ROOT_ENV_FILE,
         extra="ignore",
     )
 
