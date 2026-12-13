@@ -198,6 +198,31 @@ def search_events(
 
     return events
 
+
+@router.get(
+    "/{event_id}",
+    response_model=EventResponse,
+    status_code=status.HTTP_200_OK,
+)
+def get_event_details(
+    event_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    event = (
+        db.query(Event)
+        .filter(Event.id == event_id, Event.deleted_at.is_(None))
+        .first()
+    )
+
+    if event is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found",
+        )
+
+    return event
+
 @router.put(
     "/{event_id}",
     response_model=EventResponse,
