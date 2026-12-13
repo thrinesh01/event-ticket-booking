@@ -23,6 +23,24 @@ class TestSettings(BaseSettings):
 
 
 @pytest.fixture(scope="session")
+def standalone_engine():
+    """Real engine for concurrency tests.
+
+    Sessions bound to ``test_engine`` join the fixture connection's
+    outer transaction (create_savepoint), so their commits never truly
+    persist and their cleanup deletes roll back with the fixture —
+    leaking committed-looking rows into later tests. Concurrency tests
+    need genuinely independent connections/transactions.
+    """
+    settings = TestSettings()
+    engine = create_engine(settings.test_database_url, pool_pre_ping=True)
+    try:
+        yield engine
+    finally:
+        engine.dispose()
+
+
+@pytest.fixture(scope="session")
 def test_engine():
     settings = TestSettings()
 

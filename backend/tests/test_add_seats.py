@@ -263,8 +263,8 @@ def test_database_failure_leaves_no_partial_change(
 # cleans up committed rows explicitly in `finally`. No mocks, no SQLite.
 
 
-def test_concurrent_add_seats_do_not_lose_increments(test_engine):
-    SessionMaker = sessionmaker(bind=test_engine, autoflush=False)
+def test_concurrent_add_seats_do_not_lose_increments(standalone_engine):
+    SessionMaker = sessionmaker(bind=standalone_engine, autoflush=False)
     admin_id = uuid.uuid4()
     event_id = uuid.uuid4()
     event_code = f"ADDCONC-{uuid.uuid4().hex[:8]}".upper()

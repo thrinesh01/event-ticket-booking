@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import uuid
@@ -152,7 +153,12 @@ def test_booking_rejects_more_tickets_than_available(
     assert response.status_code == 422
     db_session.refresh(event)
     assert event.available_seats == 2
-    assert db_session.query(Booking).count() == 0
+    assert (
+        db_session.query(Booking)
+        .filter_by(event_id=event.id)
+        .count()
+        == 0
+    )
 
 
 def test_booking_rejects_past_event(client, db_session):
@@ -436,8 +442,8 @@ def test_unauthenticated_user_cannot_cancel(client, db_session):
 # cleans up committed rows explicitly in `finally`. No mocks, no SQLite.
 
 
-def test_concurrent_bookings_cannot_overbook(test_engine):
-    SessionMaker = sessionmaker(bind=test_engine, autoflush=False)
+def test_concurrent_bookings_cannot_overbook(standalone_engine):
+    SessionMaker = sessionmaker(bind=standalone_engine, autoflush=False)
     user_ids = [uuid.uuid4(), uuid.uuid4()]
     event_id = uuid.uuid4()
     event_code = f"BK-CONC-{uuid.uuid4().hex[:8]}".upper()
@@ -534,4 +540,130 @@ def test_concurrent_bookings_cannot_overbook(test_engine):
             cleanup.query(User).filter(
                 User.id.in_(user_ids)
             ).delete(synchronize_session=False)
+
+
+def test_concurrent_cancel_and_book_is_serializable(standalone_engine):
+    """Cancel (restoring 1 seat) races a new 1-ticket booking.
+
+    Both operations lock the same Event row FOR UPDATE, so the result
+    must equal one of two serial executions:
+    - book first: 422 (no seats), cancel succeeds -> 1 seat, booking2 absent
+    - cancel first: 200, then book succeeds -> 0 seats, booking2 CONFIRMED
+    """
+    SessionMaker = sessionmaker(bind=standalone_engine, autoflush=False)
+    owner_id, buyer_id = uuid.uuid4(), uuid.uuid4()
+    event_id, existing_booking_id = uuid.uuid4(), uuid.uuid4()
+    event_code = f"BK-RACE-{uuid.uuid4().hex[:8]}".upper()
+
+    with SessionMaker() as setup:
+        for uid in (owner_id, buyer_id):
+            setup.add(User(
+                id=uid, name="Race Customer",
+                email=f"race-{uid.hex[:8]}@example.com",
+                password_hash=hash_password("CustomerPassword123!"),
+                role="CUSTOMER",
+            ))
+        setup.add(Event(
+            id=event_id, event_code=event_code, name="Race Event",
+            venue="Hyderabad Convention Centre", category="Technology",
+            date_time=datetime.now(timezone.utc) + timedelta(days=10),
+            ticket_price=Decimal("100.00"), available_seats=0,
+            deleted_at=None,
+        ))
+        setup.add(Booking(
+            id=existing_booking_id, user_id=owner_id, event_id=event_id,
+            tickets=1, unit_price=Decimal("100.00"),
+            total_price=Decimal("100.00"), status=BookingStatus.CONFIRMED,
+        ))
+        setup.commit()
+    try:
+        tokens = {
+            uid: create_access_token(
+                data={"sub": str(uid), "role": "CUSTOMER"})
+            for uid in (owner_id, buyer_id)
+        }
+
+        def override_get_db():
+            db = SessionMaker()
+            try:
+                yield db
+            finally:
+                db.close()
+
+        original_override = app.dependency_overrides.get(get_db)
+        app.dependency_overrides[get_db] = override_get_db
+        try:
+            with TestClient(app) as thread_client:
+                barrier = Barrier(2)
+
+                def do_cancel():
+                    barrier.wait()
+                    return thread_client.post(
+                        f"/api/v1/bookings/{existing_booking_id}/cancel",
+                        headers={"Authorization":
+                                 f"Bearer {tokens[owner_id]}"},
+                    )
+
+                def do_book():
+                    barrier.wait()
+                    return thread_client.post(
+                        f"/api/v1/events/{event_id}/book",
+                        json={"tickets": 1},
+                        headers={"Authorization":
+                                 f"Bearer {tokens[buyer_id]}"},
+                    )
+
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    cancel_future = pool.submit(do_cancel)
+                    book_future = pool.submit(do_book)
+                    cancel_resp = cancel_future.result(timeout=60)
+                    book_resp = book_future.result(timeout=60)
+        finally:
+            if original_override is None:
+                app.dependency_overrides.pop(get_db, None)
+            else:
+                app.dependency_overrides[get_db] = original_override
+
+        # Cancel of a future confirmed booking by its owner must succeed
+        # in either serial ordering; never 500.
+        assert cancel_resp.status_code == 200, cancel_resp.text
+        assert book_resp.status_code in (201, 422), book_resp.text
+
+        with SessionMaker() as verify:
+            final_event = verify.get(Event, event_id)
+            assert final_event.available_seats >= 0
+            existing = verify.get(Booking, existing_booking_id)
+            assert existing.status == BookingStatus.CANCELLED
+            assert existing.cancelled_at is not None
+
+            new_bookings = (
+                verify.query(Booking)
+                .filter(Booking.event_id == event_id,
+                        Booking.id != existing_booking_id)
+                .all()
+            )
+            confirmed_new = [
+                b for b in new_bookings
+                if b.status == BookingStatus.CONFIRMED
+            ]
+            if book_resp.status_code == 201:
+                # Serial: cancel, then book.
+                assert len(confirmed_new) == 1
+                assert final_event.available_seats == 0
+            else:
+                # Serial: book failed (422), then cancel.
+                assert len(confirmed_new) == 0
+                assert final_event.available_seats == 1
+    finally:
+        with SessionMaker() as cleanup:
+            cleanup.query(Booking).filter(
+                Booking.event_id == event_id
+            ).delete(synchronize_session=False)
+            cleanup.query(Event).filter(
+                Event.id == event_id
+            ).delete(synchronize_session=False)
+            cleanup.query(User).filter(
+                User.id.in_([owner_id, buyer_id])
+            ).delete(synchronize_session=False)
+            cleanup.commit()
             cleanup.commit()
