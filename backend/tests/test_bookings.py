@@ -540,6 +540,7 @@ def test_concurrent_bookings_cannot_overbook(standalone_engine):
             cleanup.query(User).filter(
                 User.id.in_(user_ids)
             ).delete(synchronize_session=False)
+            cleanup.commit()
 
 
 def test_concurrent_cancel_and_book_is_serializable(standalone_engine):
@@ -665,5 +666,4 @@ def test_concurrent_cancel_and_book_is_serializable(standalone_engine):
             cleanup.query(User).filter(
                 User.id.in_([owner_id, buyer_id])
             ).delete(synchronize_session=False)
-            cleanup.commit()
             cleanup.commit()
