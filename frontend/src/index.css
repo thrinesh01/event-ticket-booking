@@ -1,1 +1,16 @@
 @import "tailwindcss";
+
+@theme {
+  --color-primary: #6d4aff;
+  --color-primary-dark: #5636d6;
+  --color-primary-light: #efeaff;
+  --color-ink: #172033;
+  --color-slate-soft: #5b6b82;
+  --color-lavender-bg: #f6f4ff;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+body {
+  @apply bg-lavender-bg text-ink font-sans antialiased;
+}
