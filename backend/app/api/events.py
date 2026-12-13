@@ -17,7 +17,13 @@ from app.core.dependencies import get_current_user, require_admin
 from app.db.session import get_db
 from app.models.event import Event
 from app.models.user import User
-from app.schemas.event import EventCreate, EventResponse, EventUpdate
+from app.schemas.event import (
+    AddSeatsRequest,
+    EventCreate,
+    EventResponse,
+    EventUpdate,
+)
+from app.services.event_service import add_event_seats
 
 router = APIRouter(
     prefix="/api/v1/events",
@@ -274,6 +280,22 @@ def delete_event(
     db.commit()
 
     return None
+
+
+@router.post(
+    "/{event_id}/add-seats",
+    response_model=EventResponse,
+    status_code=status.HTTP_200_OK,
+)
+def add_seats(
+    event_id: UUID,
+    payload: AddSeatsRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    return add_event_seats(
+        db, event_id=event_id, additional_seats=payload.additional_seats
+    )
 
 def test_search_events_supports_date_range_and_pagination(client, db_session):
     token = create_customer_token(client, db_session)

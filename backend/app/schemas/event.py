@@ -49,6 +49,16 @@ class EventResponse(BaseModel):
     updated_at: datetime
 
 
+class AddSeatsRequest(BaseModel):
+    """Request body for POST /api/v1/events/{event_id}/add-seats.
+
+    Only positive additions are accepted; the count is added to the
+    event's current available_seats, never used to replace it.
+    """
+
+    additional_seats: int = Field(ge=1)
+
+
 class EventUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     venue: str | None = Field(default=None, min_length=1, max_length=200)
