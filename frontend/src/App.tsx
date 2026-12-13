@@ -5,6 +5,7 @@ import { AuthProvider } from './context/AuthContext'
 import EventDetailsPage from './pages/EventDetailsPage'
 import ExploreEventsPage from './pages/ExploreEventsPage'
 import HomePage from './pages/HomePage'
+import MyBookingsPage from './pages/MyBookingsPage'
 import LoginPage from './pages/auth/LoginPage'
 import RegisterPage from './pages/auth/RegisterPage'
 import ProtectedRoute from './routes/ProtectedRoute'
@@ -77,7 +78,7 @@ function App() {
                 path="/my-bookings"
                 element={
                   <ProtectedRoute>
-                    <PlaceholderPage title="My Bookings" />
+                    <MyBookingsPage />
                   </ProtectedRoute>
                 }
               />

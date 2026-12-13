@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -131,9 +131,10 @@ describe('Event booking', () => {
     })
     renderAt(`/events/${concert.id}`)
 
+    // Hero badge plus the booking-panel message both render.
     expect(
-      await screen.findByText(/sold out/i),
-    ).toBeInTheDocument()
+      (await screen.findAllByText(/sold out/i)).length,
+    ).toBeGreaterThan(0)
     expect(
       screen.getByRole('button', { name: /^book tickets$/i }),
     ).toBeDisabled()
@@ -239,7 +240,7 @@ describe('My Bookings', () => {
       await screen.findByRole('button', { name: /cancel booking/i }),
     )
     await user.click(
-      screen.getByRole('button', { name: /^cancel booking$/i }),
+      screen.getByRole('button', { name: /yes, cancel booking/i }),
     )
 
     expect(
@@ -269,7 +270,7 @@ describe('My Bookings', () => {
       await screen.findByRole('button', { name: /cancel booking/i }),
     )
     await user.click(
-      screen.getByRole('button', { name: /^cancel booking$/i }),
+      screen.getByRole('button', { name: /yes, cancel booking/i }),
     )
 
     expect(

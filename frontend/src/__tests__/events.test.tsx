@@ -210,7 +210,8 @@ describe('Event details page', () => {
       await screen.findByRole('heading', { name: /summer music fest/i }),
     ).toBeInTheDocument()
     expect(screen.getByText(/city arena/i)).toBeInTheDocument()
-    expect(screen.getByText(/120/i)).toBeInTheDocument()
+    // "120" appears in both the stat card and the booking panel.
+    expect(screen.getAllByText(/120/i).length).toBeGreaterThan(0)
     expect(eventService.getEvent).toHaveBeenCalledWith(concert.id)
   })
 
