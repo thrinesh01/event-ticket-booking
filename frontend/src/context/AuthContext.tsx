@@ -8,7 +8,10 @@ import {
   type ReactNode,
 } from 'react'
 
-import { TOKEN_STORAGE_KEY } from '../services/apiClient'
+import {
+  TOKEN_STORAGE_KEY,
+  UNAUTHORIZED_EVENT,
+} from '../services/apiClient'
 import * as authService from '../services/authService'
 import type { User } from '../types/api'
 
@@ -51,6 +54,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
+  }, [])
+
+  // Any 401 from apiClient clears the stored token and fires
+  // UNAUTHORIZED_EVENT; mirror that in React state so the navbar and
+  // route guards immediately reflect the logged-out state. React
+  // Router guards handle the redirect; no full-page navigation here.
+  useEffect(() => {
+    function handleUnauthorized() {
+      setUser((current) => {
+        if (current === null) {
+          return current
+        }
+        localStorage.removeItem(TOKEN_STORAGE_KEY)
+        return null
+      })
+    }
+    window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized)
+    return () =>
+      window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized)
   }, [])
 
   const login = useCallback(async (email: string, password: string) => {
