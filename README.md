@@ -1,4 +1,4 @@
-# Eventora — Event Ticket Booking
+﻿# Eventora - Event Ticket Booking
 
 Eventora is a full-stack event ticket booking application. Customers browse and
 search events, book tickets, and manage their bookings; administrators create
@@ -51,7 +51,7 @@ so historical records stay correct even if an event's price later changes.
   price, and available seats.
 - Edit event details and prices (existing bookings keep their price snapshot).
 - Add seats to an existing event.
-- Remove an event (soft delete — the event disappears from discovery but its
+- Remove an event (soft delete â€” the event disappears from discovery but its
   bookings remain in history).
 - Seeded separately via a CLI script (no public admin registration endpoint).
 
@@ -87,7 +87,7 @@ flowchart LR
         API --> Mid --> Biz --> Repo
     end
 
-    DB[("PostgreSQL<br/>users · events · bookings")]
+    DB[("PostgreSQL<br/>users Â· events Â· bookings")]
 
     Svc -- "REST /api/v1<br/>Authorization: Bearer JWT" --> API
     Repo --> DB
@@ -140,8 +140,8 @@ Three tables, created by a single Alembic migration
 | Column | Type | Notes |
 | --- | --- | --- |
 | `id` | UUID PK | |
-| `user_id` | UUID FK → `users.id` (`RESTRICT`) | indexed |
-| `event_id` | UUID FK → `events.id` (`RESTRICT`) | indexed |
+| `user_id` | UUID FK â†’ `users.id` (`RESTRICT`) | indexed |
+| `event_id` | UUID FK â†’ `events.id` (`RESTRICT`) | indexed |
 | `tickets` | INTEGER | check `> 0` |
 | `unit_price` | NUMERIC(10,2) | price snapshot at booking time |
 | `total_price` | NUMERIC(12,2) | snapshot total |
@@ -150,14 +150,14 @@ Three tables, created by a single Alembic migration
 | `cancelled_at` | TIMESTAMPTZ | nullable; set on cancellation |
 
 Foreign keys use `RESTRICT` so a user or event that has bookings cannot be
-hard-deleted out from under its history — matching the soft-delete design.
+hard-deleted out from under its history â€” matching the soft-delete design.
 
 ## Authentication and authorization
 
 - Passwords are hashed with Argon2; login issues a signed JWT
   (`Authorization: Bearer <token>`), valid for `ACCESS_TOKEN_EXPIRE_MINUTES`
   (default 30).
-- Registration always creates a `CUSTOMER` account — the request schema has no
+- Registration always creates a `CUSTOMER` account â€” the request schema has no
   `role` field, so clients cannot self-promote. The first `ADMIN` is created
   only by the seed script (see below).
 - Authorization is enforced server-side on every request:
@@ -166,14 +166,14 @@ hard-deleted out from under its history — matching the soft-delete design.
     `ADMIN` role;
   - cancellation additionally requires ownership of the booking.
 - The frontend stores the token in `localStorage`, attaches it via an axios
-  interceptor, and — on any `401` — clears it and returns the user to the
+  interceptor, and â€” on any `401` â€” clears it and returns the user to the
   logged-out state. `403` responses (authenticated but not allowed) do **not**
   clear the token.
 
 ## Booking and cancellation business rules
 
 - A booking request contains only `tickets` (a positive integer). The user is
-  taken from the JWT and the price from the event row — client-supplied
+  taken from the JWT and the price from the event row â€” client-supplied
   prices or user ids are ignored.
 - Booking is transactional: the event row is locked with `SELECT ... FOR
   UPDATE`, availability is re-checked inside the lock, seats are decremented,
@@ -193,43 +193,42 @@ hard-deleted out from under its history — matching the soft-delete design.
 
 ```text
 event-ticket-booking/
-├── docker-compose.yml          PostgreSQL for local development
-├── .env.example                documented environment template (copy to .env)
-├── README.md                   this file
-├── docs/
-│   ├── TEST_REPORT.md          verified test results and coverage
-│   └── SCREENSHOTS.md          screenshot checklist and capture steps
-├── prompts/                    original AI conversation exports (see My AI Usage)
-├── backend/
-│   ├── requirements.txt
-│   ├── alembic.ini
-│   ├── migrations/
-│   │   ├── env.py
-│   │   └── versions/           38cc2f69f0e0_create_users_events_bookings.py
-│   ├── app/
-│   │   ├── main.py             FastAPI app factory + CORS
-│   │   ├── api/                routers: auth, events, bookings, protected
-│   │   ├── core/               settings, security (JWT), dependencies
-│   │   ├── db/                 engine/session, declarative base
-│   │   ├── models/             users, events, bookings
-│   │   ├── repositories/       data access (incl. row-locking queries)
-│   │   ├── schemas/            Pydantic request/response models
-│   │   └── services/           booking & event business rules
-│   ├── scripts/
-│   │   └── seed_admin.py       create the first ADMIN user
-│   └── tests/                  pytest suite (incl. frontend-contract tests)
-└── frontend/
-    ├── package.json            scripts: dev, build, test, lint
-    ├── vite.config.ts
-    └── src/
-        ├── main.tsx            entry point + router
-        ├── context/            AuthContext
-        ├── services/           apiClient + auth/event/booking services
-        ├── pages/              Home, Explore, auth, bookings, admin
-        ├── components/         ui/, events/, admin/, layout/
-        ├── types/              shared API types
-        ├── utils/              error-message helper
-        └── __tests__/          Vitest suites
+â”œâ”€â”€ docker-compose.yml          PostgreSQL for local development
+â”œâ”€â”€ .env.example                documented environment template (copy to .env)
+â”œâ”€â”€ README.md                   this file
+â”œâ”€â”€ docs/
+â”‚   â”œâ”€â”€ TEST_REPORT.md          verified test results and coverage
+â”œâ”€â”€ prompts/                    original AI conversation exports (see My AI Usage)
+â”œâ”€â”€ backend/
+â”‚   â”œâ”€â”€ requirements.txt
+â”‚   â”œâ”€â”€ alembic.ini
+â”‚   â”œâ”€â”€ migrations/
+â”‚   â”‚   â”œâ”€â”€ env.py
+â”‚   â”‚   â””â”€â”€ versions/           38cc2f69f0e0_create_users_events_bookings.py
+â”‚   â”œâ”€â”€ app/
+â”‚   â”‚   â”œâ”€â”€ main.py             FastAPI app factory + CORS
+â”‚   â”‚   â”œâ”€â”€ api/                routers: auth, events, bookings, protected
+â”‚   â”‚   â”œâ”€â”€ core/               settings, security (JWT), dependencies
+â”‚   â”‚   â”œâ”€â”€ db/                 engine/session, declarative base
+â”‚   â”‚   â”œâ”€â”€ models/             users, events, bookings
+â”‚   â”‚   â”œâ”€â”€ repositories/       data access (incl. row-locking queries)
+â”‚   â”‚   â”œâ”€â”€ schemas/            Pydantic request/response models
+â”‚   â”‚   â””â”€â”€ services/           booking & event business rules
+â”‚   â”œâ”€â”€ scripts/
+â”‚   â”‚   â””â”€â”€ seed_admin.py       create the first ADMIN user
+â”‚   â””â”€â”€ tests/                  pytest suite (incl. frontend-contract tests)
+â””â”€â”€ frontend/
+    â”œâ”€â”€ package.json            scripts: dev, build, test, lint
+    â”œâ”€â”€ vite.config.ts
+    â””â”€â”€ src/
+        â”œâ”€â”€ main.tsx            entry point + router
+        â”œâ”€â”€ context/            AuthContext
+        â”œâ”€â”€ services/           apiClient + auth/event/booking services
+        â”œâ”€â”€ pages/              Home, Explore, auth, bookings, admin
+        â”œâ”€â”€ components/         ui/, events/, admin/, layout/
+        â”œâ”€â”€ types/              shared API types
+        â”œâ”€â”€ utils/              error-message helper
+        â””â”€â”€ __tests__/          Vitest suites
 ```
 
   checking and decrementing seats, so concurrent bookings are serialized and
@@ -241,7 +240,7 @@ event-ticket-booking/
 
 - **Python 3.11+** with `pip` (backend).
 - **Node.js 20+** with `npm` (frontend).
-- **Docker Desktop** (Windows: WSL 2 backend recommended) for PostgreSQL —
+- **Docker Desktop** (Windows: WSL 2 backend recommended) for PostgreSQL â€”
   or any PostgreSQL 16 reachable at the URL in `.env`.
 - Windows-friendly: all commands below are given for PowerShell; the
   macOS/Linux equivalents are noted where they differ.
@@ -263,7 +262,7 @@ does not matter). Key variables:
 | `POSTGRES_PASSWORD` | yes | PostgreSQL container password (Compose) |
 | `DATABASE_URL` | yes | backend connection string |
 | `TEST_DATABASE_URL` | yes (tests) | test DB; name must be `event_ticket_booking_test_db` |
-| `JWT_SECRET_KEY` | yes | signs access tokens — use a long random value |
+| `JWT_SECRET_KEY` | yes | signs access tokens â€” use a long random value |
 | `JWT_ALGORITHM` | no | default `HS256` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | no | default `30` |
 | `FRONTEND_ORIGIN` | no | CORS origin, default `http://localhost:5173` |
@@ -356,7 +355,7 @@ backend directly (no dev proxy): `apiClient` uses `VITE_API_BASE_URL` from
 
 ## Tests
 
-Backend (requires the test database — see Docker setup above):
+Backend (requires the test database â€” see Docker setup above):
 
 ```powershell
 cd backend
@@ -371,23 +370,23 @@ npm test            # Vitest, single run
 npm run build       # tsc -b && vite build (includes type checking)
 ```
 
-Current verified results — backend **111 passed**, frontend **67 passed**,
-TypeScript check and production build passing — plus what the suites cover,
+Current verified results â€” backend **111 passed**, frontend **67 passed**,
+TypeScript check and production build passing â€” plus what the suites cover,
 are documented in [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md).
 
 ## API endpoint summary
 
 Base path `/api/v1`. Auth column: `user` = any valid JWT, `admin` = JWT +
-ADMIN role, `—` = public.
+ADMIN role, `â€”` = public.
 
 | Method & path | Auth | Purpose |
 | --- | --- | --- |
-| `POST /auth/register` | — | create customer account |
-| `POST /auth/login` | — | obtain JWT access token |
+| `POST /auth/register` | â€” | create customer account |
+| `POST /auth/login` | â€” | obtain JWT access token |
 | `GET /auth/me` | user | current user profile |
-| `GET /events/` | — | list upcoming events |
-| `GET /events/search` | — | search/filter/sort (`name`, `category`, `min_price`, `max_price`, `sort_by`, `sort_order`) |
-| `GET /events/{event_id}` | — | event detail |
+| `GET /events/` | â€” | list upcoming events |
+| `GET /events/search` | â€” | search/filter/sort (`name`, `category`, `min_price`, `max_price`, `sort_by`, `sort_order`) |
+| `GET /events/{event_id}` | â€” | event detail |
 | `POST /events/` | admin | create event |
 | `PUT /events/{event_id}` | admin | edit event |
 | `DELETE /events/{event_id}` | admin | soft-delete event |
@@ -395,27 +394,32 @@ ADMIN role, `—` = public.
 | `POST /bookings/{event_id}` | user | book tickets (`{"tickets": n}`) |
 | `GET /bookings/me` | user | own booking history (nested event summary) |
 | `POST /bookings/{booking_id}/cancel` | user (owner) | cancel booking, restore seats |
-| `GET /health` | — | `{"status": "ok"}` |
+| `GET /health` | â€” | `{"status": "ok"}` |
 
-Errors use FastAPI's envelope: `{"detail": "..."}` for business errors
+Errors use FastAPI's `{"detail": ...}` envelope.
+
+- Business errors return a string detail, for example
+  `{"detail": "Event not found"}`.
+- HTTP 422 request-schema validation errors return an array of
+  validation details, for example `{"detail": [...]}`.
 
 ## Known limitations
 
-- **No payments** — bookings record a price snapshot but no money moves; this
+- **No payments** â€” bookings record a price snapshot but no money moves; this
   is a booking-management system, not a checkout.
-- **Built-in events only** — administrators create events through the admin
+- **Built-in events only** â€” administrators create events through the admin
   UI/API; there is no public event-submission flow for organizers.
-- **No email notifications** — confirmations are visible in-app only.
-- **Single-page token storage** — the JWT lives in `localStorage`, which is
+- **No email notifications** â€” confirmations are visible in-app only.
+- **Single-page token storage** â€” the JWT lives in `localStorage`, which is
   acceptable for this scope but would be hardened (httpOnly cookies) for
   production.
-- **No refresh tokens** — access tokens last 30 minutes by default; expiry
+- **No refresh tokens** â€” access tokens last 30 minutes by default; expiry
   logs the user out (the client handles `401` accordingly).
-- **Browser E2E not automated** — frontend↔backend integration is covered by
+- **Browser E2E not automated** â€” frontendâ†”backend integration is covered by
   two complementary contract suites (real backend over HTTP-JSON in Python;
   real client interceptors against a fake transport in TypeScript) rather
   than a browser-driven test. See `docs/TEST_REPORT.md`.
-- **Local-dev secrets** — `.env.example` placeholders are for local
+- **Local-dev secrets** â€” `.env.example` placeholders are for local
   development only; always supply real values through a secrets manager in
   any deployed environment.
 
@@ -428,18 +432,18 @@ developer's responsibility.
 ### How AI helped
 
 - **Planning:** breaking the work into phased, verifiable increments
-  (models → auth → events → bookings → admin → frontend → integration →
+  (models â†’ auth â†’ events â†’ bookings â†’ admin â†’ frontend â†’ integration â†’
   documentation), each ending in test runs before moving on.
 - **Implementation:** first drafts of models, schemas, routers, services,
   repositories, React pages/components, and configuration; the seeded-admin
   script; and the Alembic migration.
 - **Debugging:** root-causing failures such as tests silently sharing one
   transaction, a cleanup that rolled back on session close, and
-  working-directory-relative `.env` resolution — in each case the AI proposed
+  working-directory-relative `.env` resolution â€” in each case the AI proposed
   a hypothesis and a diagnostic, and the fix was applied only after the
   evidence confirmed it.
 - **Testing:** the pytest and Vitest suites, including the Phase 8.3
-  frontend↔backend contract tests (15 backend + 12 frontend) that replay
+  frontendâ†”backend contract tests (15 backend + 12 frontend) that replay
   real browser payloads through the real API and drive the real axios
   interceptors.
 - **Documentation:** this README, the environment template, and the test
@@ -447,9 +451,9 @@ developer's responsibility.
 
 ### What the developer reviewed and decided
 
-- Architecture and feature scope (layered backend: api → services →
+- Architecture and feature scope (layered backend: api â†’ services â†’
   repositories; soft delete over hard delete; server-side pricing; row-level
-  locking for bookings) — proposed with AI help, chosen and owned by the
+  locking for bookings) â€” proposed with AI help, chosen and owned by the
   developer.
 - Every behaviour change was accepted only with passing tests: no phase was
   committed on the basis of "it looks right".
@@ -462,37 +466,24 @@ developer's responsibility.
 ### What was learned
 
 - That integration bugs usually live at the seams (serialization, error
-  shapes, auth expiry) rather than inside either codebase alone — hence
+  shapes, auth expiry) rather than inside either codebase alone â€” hence
   contract tests that replay browser-exact payloads.
 - That shared-transaction test fixtures can mask exactly the concurrency
   behaviour they exist to verify, and that a missing `commit()` can make a
   "cleanup" silently do nothing.
 - That documentation is only trustworthy when every command in it has been
-  run against the real files — the standard applied to this README.
+  run against the real files â€” the standard applied to this README.
 
 ### How correctness was checked
 
-- **Automated tests:** backend 111 passed, frontend 67 passed, TypeScript
-  clean, production build passing (details in `docs/TEST_REPORT.md`),
-  including concurrency tests for overselling/cancellation races and
-  database-isolation checks (0 residue in the test database after runs, dev
-  database untouched).
-- **Code review:** each phase's diff was reviewed before committing; the
-  integration audit mapped every frontend call to its backend endpoint by
-  reading both sides, and the suspected mismatches were probed against the
-  live API before any test asserted them.
-- **Honesty boundaries:** AI-generated suggestions were treated as drafts,
-  not facts. Where the tools could not verify something (e.g. browser-level
-  behaviour), that gap is stated rather than papered over — see Known
-  limitations and `docs/SCREENSHOTS.md`.
+- **Automated tests:** Backend 111 passed, frontend 67 passed, TypeScript clean, and production build passing (details in `docs/TEST_REPORT.md`). This includes concurrency tests for overselling/cancellation races and database-isolation checks (0 residue in the test database after runs, development database untouched).
+- **Code review:** Each phase's diff was reviewed before committing. The integration audit mapped frontend API calls to backend endpoints, and suspected mismatches were verified against the API before tests were written.
+- **Honesty boundaries:** AI-generated suggestions were treated as drafts, not facts. Behaviour that was not verified through browser-level end-to-end testing is documented as a limitation in this repository.
 
 ### Original AI conversations
 
-Original exports are requested under `prompts/`. As of this writing the
-folder is **empty** — no original conversation exports were available to
-include. Nothing has been reconstructed or back-filled: fabricated
-"transcripts" would be worse than an honest gap. If exports are obtained
-from ChatGPT/Cline later, they should be dropped in unchanged (with secrets
-redacted) and this note updated.
+Public share links to the assessment-related ChatGPT conversations are provided in the `prompts/chatgpt/` directory.
 
-(401/403/404/409/422) and `{"detail": [ ... ]}` for schema validation (422).
+These links preserve access to the original conversations rather than reconstructed or summarized transcripts. Cline conversation transcripts have not been included because complete original transcripts have not yet been recovered.
+
+Any original conversation material added to this repository is intended to remain unedited, except for permitted redaction of sensitive information. No fabricated AI conversation history has been created.

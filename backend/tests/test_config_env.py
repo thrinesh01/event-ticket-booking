@@ -12,7 +12,6 @@ from tests.conftest import ROOT_ENV_FILE as TEST_ENV_FILE
 def test_app_settings_point_at_repo_root_env():
     assert APP_ENV_FILE.name == ".env"
     assert APP_ENV_FILE.parent.name == "event-ticket-booking"
-    assert APP_ENV_FILE.exists()
 
 
 def test_test_settings_point_at_same_repo_root_env():

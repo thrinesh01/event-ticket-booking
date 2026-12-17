@@ -1,7 +1,6 @@
-# Eventora — Test Report
+﻿# Eventora — Test Report
 
-Verified results for the current `master` (after Phase 8.3 integration
-testing). Counts below are reproduced by running the commands in this file;
+Verified results from the current working tree on the `master` branch. Counts below are reproduced by running the commands in this file;
 no output was fabricated or copied from elsewhere.
 
 ## Summary
